@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+backend/experiment_data.db
+backend/experiment_logs.jsonl
+backend/experiment_logs.csv
+
+backend/main_backup.py
+backend/main_before_engine.py
+backend/main_before_sessions.py
