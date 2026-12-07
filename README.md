@@ -14,7 +14,7 @@ The prototype consists of three experimental conditions:
 
 - Python 3.11
 - FastAPI
-- Sentence-BERT (SBERT)
+- Aspect Aware Sentence-BERT (SBERT)
 - Neural Collaborative Filtering (NCF)
 - PyTorch
 - Pandas
