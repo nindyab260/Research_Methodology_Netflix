@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evaluation | ReelMind</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="home.html">
+      <span class="brand-mark">R</span> ReelMind
+    </a>
+    <nav>
+      <a href="home.html">For You</a>
+      <a class="active" href="evaluation.html">Evaluation</a>
+    </nav>
+    <a class="profile-mark" href="home.html">RM</a>
+  </header>
+
+  <main class="evaluation-main">
+    <section class="evaluation-intro">
+      <p class="eyebrow">HELP US UNDERSTAND YOUR EXPERIENCE</p>
+      <h1>Your feedback helps us make better recommendations.</h1>
+      <p>
+        Please answer the following questions based on your experience
+        using ReelMind. There are no right or wrong answers.
+      </p>
+    </section>
+
+    <form class="evaluation-form" id="evaluationForm">
+      <section class="question-card">
+        <h3>1. The explanation helped me understand why a movie was recommended to me.</h3>
+        <div class="likert">
+          <label><input type="radio" name="q1" value="1" required><span>1</span></label>
+          <label><input type="radio" name="q1" value="2"><span>2</span></label>
+          <label><input type="radio" name="q1" value="3"><span>3</span></label>
+          <label><input type="radio" name="q1" value="4"><span>4</span></label>
+          <label><input type="radio" name="q1" value="5"><span>5</span></label>
+        </div>
+        <div class="likert-labels">
+          <span>Strongly disagree</span><span>Strongly agree</span>
+        </div>
+      </section>
+
+      <section class="question-card">
+        <h3>2. I could tell whether a recommendation matched my interests.</h3>
+        <div class="likert">
+          <label><input type="radio" name="q2" value="1" required><span>1</span></label>
+          <label><input type="radio" name="q2" value="2"><span>2</span></label>
+          <label><input type="radio" name="q2" value="3"><span>3</span></label>
+          <label><input type="radio" name="q2" value="4"><span>4</span></label>
+          <label><input type="radio" name="q2" value="5"><span>5</span></label>
+        </div>
+        <div class="likert-labels">
+          <span>Strongly disagree</span><span>Strongly agree</span>
+        </div>
+      </section>
+
+      <section class="question-card">
+        <h3>3. I felt able to correct recommendations that did not match my taste.</h3>
+        <div class="likert">
+          <label><input type="radio" name="q3" value="1" required><span>1</span></label>
+          <label><input type="radio" name="q3" value="2"><span>2</span></label>
+          <label><input type="radio" name="q3" value="3"><span>3</span></label>
+          <label><input type="radio" name="q3" value="4"><span>4</span></label>
+          <label><input type="radio" name="q3" value="5"><span>5</span></label>
+        </div>
+        <div class="likert-labels">
+          <span>Strongly disagree</span><span>Strongly agree</span>
+        </div>
+      </section>
+
+      <section class="question-card">
+        <h3>4. I would be more willing to trust recommendations when their reasons make sense to me.</h3>
+        <div class="likert">
+          <label><input type="radio" name="q4" value="1" required><span>1</span></label>
+          <label><input type="radio" name="q4" value="2"><span>2</span></label>
+          <label><input type="radio" name="q4" value="3"><span>3</span></label>
+          <label><input type="radio" name="q4" value="4"><span>4</span></label>
+          <label><input type="radio" name="q4" value="5"><span>5</span></label>
+        </div>
+        <div class="likert-labels">
+          <span>Strongly disagree</span><span>Strongly agree</span>
+        </div>
+      </section>
+
+      <label class="field-label" for="evaluationComment">
+        Anything else you'd like to share? <span class="muted">(Optional)</span>
+      </label>
+      <textarea id="evaluationComment" rows="4"
+        placeholder="Share your thoughts..."></textarea>
+
+      <p class="error-message" id="evaluationError" hidden>
+        Please answer all questions before submitting.
+      </p>
+
+      <button class="btn btn-primary" type="submit">Submit evaluation →</button>
+    </form>
+
+    <section class="evaluation-success" id="evaluationThanks" hidden>
+      <div class="success-icon">✓</div>
+      <h2>Thank you for your time!</h2>
+      <p>Your responses have been saved in this browser prototype.</p>
+      <a class="btn btn-primary" href="home.html">Back to For You</a>
+    </section>
+  </main>
+
+  <footer class="site-footer">ReelMind · Thank you for taking part.</footer>
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

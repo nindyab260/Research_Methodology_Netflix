@@ -1,0 +1,50 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | ReelMind</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+  <main class="login-layout">
+    <a class="brand" href="login.html">
+      <span class="brand-mark">R</span> ReelMind
+    </a>
+
+    <section class="login-card">
+      <p class="eyebrow">WELCOME TO REELMIND</p>
+      <h1>Find movies that feel like you.</h1>
+      <p class="muted">Sign in to explore recommendations made around your taste.</p>
+
+      <form id="loginForm">
+        <label for="email">Email address</label>
+        <input id="email" type="email" placeholder="you@example.com" required>
+
+        <label for="password">Password</label>
+        <input id="password" type="password"
+          placeholder="Enter your password" minlength="4" required>
+
+        <p id="loginError" class="error-message" hidden>
+          Please enter a valid email and password.
+        </p>
+
+        <button class="btn btn-primary btn-wide" type="submit">
+          Sign In →
+        </button>
+      </form>
+
+      <p class="small muted centered">
+        Prototype login · No real account is created.
+      </p>
+    </section>
+
+    <p class="footer-note">ReelMind · Your next favorite movie awaits.</p>
+  </main>
+
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+  
+</body>
+</html>

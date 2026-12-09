@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Choose Genres | ReelMind</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="genre-page">
+
+  <header class="simple-header">
+    <a class="brand" href="index.html">
+      <span class="brand-mark">R</span> ReelMind
+    </a>
+    <button type="button" id="signOutButton">
+    Sign Out
+    </button>
+
+  </header>
+
+  <main class="genre-main">
+    <p class="eyebrow">YOUR MOVIE JOURNEY STARTS HERE</p>
+    <h1>Find movies<br>that feel like <span>you.</span></h1>
+
+    <p class="intro">
+      Choose the genres you enjoy. We'll use your choices to personalize
+      your movie recommendations.
+    </p>
+
+    <section class="genre-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>What do you like to watch?</h2>
+          <p>Select at least 2 genres to continue.</p>
+        </div>
+        <span class="selection-count" id="selectedCount">0 selected</span>
+      </div>
+
+      <div class="genre-options" id="genreOptions">
+        <button class="genre-option" type="button" data-genre="Comedy">😂 Comedy</button>
+        <button class="genre-option" type="button" data-genre="Romance">💗 Romance</button>
+        <button class="genre-option" type="button" data-genre="Action">⚡ Action</button>
+        <button class="genre-option" type="button" data-genre="Drama">🎭 Drama</button>
+        <button class="genre-option" type="button" data-genre="Sci-Fi">🚀 Sci-Fi</button>
+        <button class="genre-option" type="button" data-genre="Horror">👻 Horror</button>
+        <button class="genre-option" type="button" data-genre="Thriller">🔎 Thriller</button>
+        <button class="genre-option" type="button" data-genre="Animation">✨ Animation</button>
+      </div>
+
+      <p class="error-message" id="genreError" hidden>
+        Please select at least 2 genres.
+      </p>
+
+      <div class="genre-actions">
+        <span class="small muted">You can change these choices later.</span>
+        <button class="btn btn-primary" id="startBtn" type="button">
+          Explore movies →
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

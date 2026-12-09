@@ -1,0 +1,148 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>For You | ReelMind</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="home.html">
+      <span class="brand-mark">R</span> ReelMind
+    </a>
+
+    <nav>
+      <a class="active" href="home.html">For You</a>
+      <a href="evaluation.html">Evaluation</a>
+    </nav>
+
+    <button class="profile-mark" id="editGenresButton" type="button"
+      title="Edit genres">RM</button>
+  </header>
+
+  <main class="home-main">
+    <div class="welcome-row">
+      <div>
+        <p class="eyebrow">YOUR PERSONAL MOVIE SPACE</p>
+        <h1>Made for <span>your mood.</span></h1>
+        <p class="muted">Recommendations shaped around what you love.</p>
+      </div>
+      <button class="btn btn-outline" id="editGenresTextButton" type="button">
+        ✎ Edit genres
+      </button>
+    </div>
+
+    <p class="genre-summary" id="genreSummary"></p>
+
+    <section class="hero-movie" id="heroMovie"></section>
+
+    <section class="recommendations-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">PICKED FOR YOU</p>
+          <h2>Your recommendations</h2>
+        </div>
+        <span class="muted small">Explore · Explain · Correct</span>
+      </div>
+      <div class="movie-grid" id="movieGrid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    ReelMind · Recommendations you can question and correct.
+  </footer>
+
+  <!-- WHY THIS MOVIE MODAL -->
+  <div class="modal-backdrop" id="whyModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">RECOMMENDATION EXPLANATION</p>
+          <h2>Why this movie?</h2>
+        </div>
+        <button class="modal-close" type="button"
+          data-close="whyModal">×</button>
+      </div>
+      <div id="whyContent"></div>
+    </section>
+  </div>
+
+  <!-- FEEDBACK MODAL -->
+  <div class="modal-backdrop" id="feedbackModal" hidden>
+    <section class="modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">YOUR FEEDBACK MATTERS</p>
+          <h2>Help us understand.</h2>
+        </div>
+        <button class="modal-close" type="button"
+          data-close="feedbackModal">×</button>
+      </div>
+
+      <p class="muted small">What feels wrong about this recommendation?</p>
+      <p class="feedback-movie-name" id="feedbackMovieTitle"></p>
+
+      <form id="feedbackForm" class="feedback-form">
+        <div class="reason-list">
+          <label class="reason-option">
+            <input type="radio" name="reason"
+              value="Not my preferred genre" required>
+            <span>It's not my preferred genre</span>
+          </label>
+
+          <label class="reason-option">
+            <input type="radio" name="reason"
+              value="Story does not interest me">
+            <span>The story doesn't interest me</span>
+          </label>
+
+          <label class="reason-option">
+            <input type="radio" name="reason" value="Already watched">
+            <span>I've already watched this movie</span>
+          </label>
+
+          <label class="reason-option">
+            <input type="radio" name="reason"
+              value="Does not fit my taste">
+            <span>It doesn't fit my taste</span>
+          </label>
+        </div>
+
+        <label class="field-label" for="otherReason">
+          Anything else? <span class="muted">(Optional)</span>
+        </label>
+        <textarea id="otherReason" rows="3"
+          placeholder="Tell us more about your preferences..."></textarea>
+
+        <p class="error-message" id="feedbackError" hidden>
+          Please select a reason.
+        </p>
+
+        <button class="btn btn-primary btn-wide" type="submit">
+          Send feedback
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- FEEDBACK SUCCESS MODAL -->
+  <div class="modal-backdrop" id="thanksModal" hidden>
+    <section class="modal thanks-modal" role="dialog" aria-modal="true">
+      <div class="success-icon">✓</div>
+      <p class="eyebrow centered">FEEDBACK RECEIVED</p>
+      <h2>Thank you for helping us improve!</h2>
+      <p class="muted centered">
+        Your feedback has been saved. This movie will be removed from
+        your current recommendations in this prototype.
+      </p>
+      <button class="btn btn-primary btn-wide" type="button"
+        data-close="thanksModal">Back to recommendations</button>
+    </section>
+  </div>
+
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
