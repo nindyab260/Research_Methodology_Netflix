@@ -1,126 +1,6 @@
 
-const MOVIES = [
-  {
-    id: 1,
-    title: "The Proposal",
-    year: 2009,
-    rating: "PG-13",
-    duration: "1h 48m",
-    genres: ["Comedy", "Romance"],
-    description: "A demanding editor makes an unexpected proposal to her assistant to avoid deportation.",
-    poster: "https://image.tmdb.org/t/p/w500/6HzsTSf9YAl7zdd8RZs1z7H0pY.jpg",
-    reasons: [
-      ["Genre preference", 94],
-      ["Story and themes", 86],
-      ["Personal discovery", 72]
-    ]
-  },
-  {
-    id: 2,
-    title: "To All the Boys I've Loved Before",
-    year: 2018,
-    rating: "TV-14",
-    duration: "1h 39m",
-    genres: ["Romance", "Comedy"],
-    description: "A quiet teenager's secret love letters unexpectedly turn her life upside down.",
-    poster: "https://image.tmdb.org/t/p/w500/hKHZhUbIyUAjcSrqJThFGYIR6kI.jpg",
-    reasons: [
-      ["Genre preference", 96],
-      ["Story and themes", 88],
-      ["Personal discovery", 79]
-    ]
-  },
-  {
-    id: 3,
-    title: "Enola Holmes",
-    year: 2020,
-    rating: "PG-13",
-    duration: "2h 3m",
-    genres: ["Drama", "Action"],
-    description: "A clever young detective sets out to find her missing mother and solve a mystery.",
-    poster: "https://image.tmdb.org/t/p/w500/riYInlsq2kf1AWoGm80JQW5dLKp.jpg",
-    reasons: [
-      ["Genre preference", 83],
-      ["Story and themes", 91],
-      ["Personal discovery", 78]
-    ]
-  },
-  {
-    id: 4,
-    title: "Red Notice",
-    year: 2021,
-    rating: "PG-13",
-    duration: "1h 58m",
-    genres: ["Action", "Comedy"],
-    description: "An FBI profiler teams up with a famous art thief in an international pursuit.",
-    poster: "https://image.tmdb.org/t/p/w500/lAXONuqg41NwUMuzMiFvicDET9Y.jpg",
-    reasons: [
-      ["Genre preference", 89],
-      ["Story and themes", 81],
-      ["Personal discovery", 75]
-    ]
-  },
-  {
-    id: 5,
-    title: "The Adam Project",
-    year: 2022,
-    rating: "PG-13",
-    duration: "1h 46m",
-    genres: ["Sci-Fi", "Action", "Comedy"],
-    description: "A time-traveling pilot teams up with his younger self to save the future.",
-    poster: "https://image.tmdb.org/t/p/w500/wFjboE0aFZNbVOF05fzrka9Fqyx.jpg",
-    reasons: [
-      ["Genre preference", 91],
-      ["Story and themes", 85],
-      ["Personal discovery", 81]
-    ]
-  },
-  {
-    id: 6,
-    title: "The Gray Man",
-    year: 2022,
-    rating: "PG-13",
-    duration: "2h 2m",
-    genres: ["Action", "Thriller"],
-    description: "A covert CIA operative becomes the target of a relentless international pursuit.",
-    poster: "https://image.tmdb.org/t/p/w500/8cXbitsS6dWQ5gfMTZdorpAAzEH.jpg",
-    reasons: [
-      ["Genre preference", 87],
-      ["Story and themes", 85],
-      ["Personal discovery", 74]
-    ]
-  },
-  {
-    id: 7,
-    title: "Nimona",
-    year: 2023,
-    rating: "PG",
-    duration: "1h 41m",
-    genres: ["Animation", "Action", "Comedy"],
-    description: "A knight accused of a crime teams up with a shape-shifting teenager.",
-    poster: "https://image.tmdb.org/t/p/w500/2NQljeavtfl22207D1kxLpa4LS3.jpg",
-    reasons: [
-      ["Genre preference", 92],
-      ["Story and themes", 91],
-      ["Personal discovery", 85]
-    ]
-  },
-  {
-    id: 8,
-    title: "Leo",
-    year: 2023,
-    rating: "PG",
-    duration: "1h 42m",
-    genres: ["Animation", "Comedy"],
-    description: "A classroom pet decides to help students navigate their everyday problems.",
-    poster: "https://image.tmdb.org/t/p/w500/pD6sL4vntUOXHmuvJPPZAgvyfd9.jpg",
-    reasons: [
-      ["Genre preference", 93],
-      ["Story and themes", 82],
-      ["Personal discovery", 77]
-    ]
-  }
-];
+/* REELMIND FRONTEND - BACKEND INTEGRATION */
+const API_BASE = "http://127.0.0.1:8000";
 
 /* STORAGE HELPERS */
 function readData(key, fallback = []) {
@@ -140,47 +20,91 @@ function getGenres() {
   return readData("reelmindGenres", []);
 }
 
-function getFeedback() {
-  return readData("reelmindCorrections", []);
+function getSessionId() {
+  return sessionStorage.getItem("reelmindSessionId");
+}
+
+function getCondition() {
+  return sessionStorage.getItem("reelmindCondition");
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.detail || `Request failed (${response.status})`);
+  }
+
+  return data;
 }
 
 /* LOGIN */
 const loginForm = document.getElementById("loginForm");
 
 if (loginForm) {
-  loginForm.addEventListener("submit", function (event) {
+  loginForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
+    const participantKey =
+      document.getElementById("participantKey").value.trim();
     const error = document.getElementById("loginError");
+    const button = loginForm.querySelector("button[type='submit']");
 
-    if (!email || password.length < 4) {
+    error.hidden = true;
+
+    if (participantKey.length < 8 || participantKey.length > 128) {
+      error.textContent = "Participant code must contain 8–128 characters.";
       error.hidden = false;
       return;
     }
 
-    error.hidden = true;
+    button.disabled = true;
+    button.textContent = "Connecting...";
 
-    sessionStorage.setItem("reelmindUser", email);
-    sessionStorage.setItem("reelmindLoggedIn", "true");
+    try {
+      const data = await apiRequest("/api/session", {
+        method: "POST",
+        body: JSON.stringify({ participant_key: participantKey })
+      });
 
-    window.location.replace("index.html");
+      sessionStorage.setItem("reelmindParticipantKey", participantKey);
+      sessionStorage.setItem("reelmindSessionId", data.session_id);
+      sessionStorage.setItem("reelmindUserId", data.user_id);
+      sessionStorage.setItem("reelmindCondition", data.condition);
+      sessionStorage.setItem("reelmindLoggedIn", "true");
+
+      window.location.replace("index.html");
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+      button.disabled = false;
+      button.textContent = "Continue →";
+    }
   });
 }
 
 /* SIGN OUT */
-document.addEventListener("DOMContentLoaded", function () {
-  const signOutButton = document.getElementById("signOutButton");
-
-  if (signOutButton) {
-    signOutButton.addEventListener("click", function () {
-      sessionStorage.removeItem("reelmindLoggedIn");
-      sessionStorage.removeItem("reelmindUser");
-
-      window.location.replace("login.html");
-    });
-  }
+document.getElementById("signOutButton")?.addEventListener("click", () => {
+  sessionStorage.clear();
+  window.location.replace("login.html");
 });
 
 /* GENRE SELECTION */
@@ -194,29 +118,21 @@ function updateGenreSelection() {
     "[data-genre].selected"
   ).length;
 
-  if (selectedCount) {
-    selectedCount.textContent = `${count} selected`;
-  }
-
+  if (selectedCount) selectedCount.textContent = `${count} selected`;
   if (startBtn) {
     startBtn.disabled = count < 2;
     startBtn.style.opacity = count < 2 ? "0.55" : "1";
   }
-
-  if (genreError && count >= 2) {
-    genreError.hidden = true;
-  }
+  if (genreError && count >= 2) genreError.hidden = true;
 }
 
-if (genreButtons.length > 0) {
-  const previousGenres = getGenres();
-
-  genreButtons.forEach(function (button) {
-    if (previousGenres.includes(button.dataset.genre)) {
+if (genreButtons.length) {
+  genreButtons.forEach(button => {
+    if (getGenres().includes(button.dataset.genre)) {
       button.classList.add("selected");
     }
 
-    button.addEventListener("click", function () {
+    button.addEventListener("click", () => {
       button.classList.toggle("selected");
       updateGenreSelection();
     });
@@ -226,117 +142,187 @@ if (genreButtons.length > 0) {
 }
 
 if (startBtn) {
-  startBtn.addEventListener("click", function () {
+  startBtn.addEventListener("click", async () => {
     const chosenGenres = [
       ...document.querySelectorAll("[data-genre].selected")
     ].map(button => button.dataset.genre);
 
     if (chosenGenres.length < 2) {
-      genreError.hidden = false;
+      if (genreError) genreError.hidden = false;
       return;
     }
 
-    saveData("reelmindGenres", chosenGenres);
-    window.location.href = "home.html";
+    const participantKey = sessionStorage.getItem("reelmindParticipantKey");
+    const sessionId = getSessionId();
+    const userId = sessionStorage.getItem("reelmindUserId");
+
+    if (!participantKey || !sessionId || !userId) {
+      alert("Participant session not found. Please log in again.");
+      window.location.replace("login.html");
+      return;
+    }
+
+    startBtn.disabled = true;
+    startBtn.textContent = "Saving preferences...";
+
+    try {
+      await apiRequest("/api/preferences", {
+        method: "POST",
+        body: JSON.stringify({
+          participant_key: participantKey,
+          session_id: sessionId,
+          user_id: userId,
+          preferred_genres: chosenGenres
+        })
+      });
+
+      saveData("reelmindGenres", chosenGenres);
+      window.location.href = "home.html";
+    } catch (err) {
+      if (genreError) {
+        genreError.textContent = `Unable to save preferences: ${err.message}`;
+        genreError.hidden = false;
+      }
+      startBtn.disabled = false;
+      startBtn.textContent = "Explore movies →";
+    }
   });
 }
 
-/* CALCULATE DEMO MATCH SCORE */
-function calculateMatch(movie) {
-  const genres = getGenres();
+/* HOME ELEMENTS */
+const movieGrid = document.getElementById("movieGrid");
+const heroMovie = document.getElementById("heroMovie");
+const genreSummary = document.getElementById("genreSummary");
 
-  if (genres.length === 0) return 60;
+let recommendations = [];
+let activeMovieId = null;
+let recommendationLoading = false;
 
-  const matchingGenres = movie.genres.filter(
-    genre => genres.includes(genre)
-  ).length;
-
-  return Math.min(
-    99,
-    Math.max(
-      45,
-      Math.round(55 + (matchingGenres / genres.length) * 40)
-    )
+function getMovie(movieId) {
+  return recommendations.find(
+    movie => movie.movie_id === movieId
   );
 }
 
-/* FILTER MOVIES THAT RECEIVED FEEDBACK */
-function getRecommendedMovies() {
-  const hiddenIds = getFeedback().map(item => item.movieId);
+/* CONDITION C: GENRE CORRECTION PANEL */
+function renderCorrectionPanel() {
+  if (!heroMovie || getCondition() !== "C") return;
 
-  return MOVIES
-    .filter(movie => !hiddenIds.includes(movie.id))
-    .map(movie => ({
-      ...movie,
-      match: calculateMatch(movie)
-    }))
-    .sort((a, b) => b.match - a.match);
+  const genres = getGenres();
+  const panel = document.createElement("section");
+
+  panel.className = "correction-panel";
+  panel.style.cssText =
+    "padding:18px;margin:20px 0;border:1px solid #555;border-radius:12px;";
+
+  panel.innerHTML = `
+    <p class="eyebrow">CONDITION C · USER CONTESTABILITY</p>
+    <h3>Want to change your preferences?</h3>
+    <p class="muted small">
+      Remove a genre if it no longer represents your interests.
+      Your next recommendations will reflect this correction.
+    </p>
+    <div class="correction-genres">
+      ${genres.map(genre => `
+        <button type="button" class="btn btn-outline"
+          data-remove-genre="${escapeHTML(genre)}">
+          Remove ${escapeHTML(genre)}
+        </button>
+      `).join("")}
+    </div>
+    <p class="muted small" id="correctionStatus" aria-live="polite"></p>
+  `;
+
+  heroMovie.parentNode.insertBefore(panel, heroMovie);
 }
 
-/* CREATE MOVIE CARD */
+async function removeGenre(genre, button) {
+  const status = document.getElementById("correctionStatus");
+  button.disabled = true;
+  if (status) status.textContent = "Updating preferences...";
+
+  try {
+    await apiRequest("/api/correction", {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: getSessionId(),
+        remove_genre: genre
+      })
+    });
+
+    const updatedGenres = getGenres().filter(item => item !== genre);
+    saveData("reelmindGenres", updatedGenres);
+
+    if (status) status.textContent = `${genre} removed. Updating recommendations...`;
+
+    await loadRecommendations();
+  } catch (err) {
+    if (status) status.textContent = `Correction failed: ${err.message}`;
+    button.disabled = false;
+  }
+}
+
+/* MOVIE CARDS */
 function createMovieCard(movie) {
+  const id = escapeHTML(movie.movie_id);
+  const title = escapeHTML(movie.title);
+  const genre = escapeHTML(movie.genre);
+  const year = escapeHTML(movie.release_year);
+
   return `
     <article class="movie-card">
-      <div class="movie-poster">
-        <img
-          src="${movie.poster}"
-          alt="${movie.title} poster"
-          loading="lazy"
-          onerror="this.style.opacity='0.15'"
-        >
-        <span class="match-badge">${movie.match}% Match</span>
+      <div class="movie-poster"
+        style="display:flex;align-items:center;justify-content:center;
+        background:linear-gradient(135deg,#25213b,#101018);">
+        <span class="eyebrow">${genre}</span>
       </div>
-
       <div class="movie-info">
-        <h3>${movie.title}</h3>
-        <p>${movie.year} · ${movie.duration}</p>
-
-        <div class="movie-tags">
-          ${movie.genres.map(genre =>
-            `<span class="movie-tag">${genre}</span>`
-          ).join("")}
+        <h3>${title}</h3>
+        <p>${year} · ${genre}</p>
+        ${getCondition() !== "A" ? `
+          <button class="btn" type="button" data-why="${id}">
+            Why this movie?
+          </button>
+        ` : ""}
+        <div class="modal-actions">
+          <button class="btn btn-primary" type="button" data-accept="${id}">
+            Accept
+          </button>
+          <button class="btn btn-outline" type="button" data-feedback="${id}">
+            Reject
+          </button>
         </div>
-
-        <button
-          class="btn"
-          type="button"
-          data-why="${movie.id}"
-        >
-          Why this movie?
-        </button>
       </div>
     </article>
   `;
 }
 
 /* RENDER HOME */
-const movieGrid = document.getElementById("movieGrid");
-const heroMovie = document.getElementById("heroMovie");
-const genreSummary = document.getElementById("genreSummary");
-
 function renderHome() {
   if (!movieGrid) return;
 
   const genres = getGenres();
-  const movies = getRecommendedMovies();
+  const hiddenIds = readData("reelmindRejectedMovies", []);
+  const movies = recommendations.filter(
+    movie => !hiddenIds.includes(movie.movie_id)
+  );
 
   if (genreSummary) {
     genreSummary.textContent = genres.length
       ? `Your genres: ${genres.join(" · ")}`
-      : "Choose your favorite genres to personalize your recommendations.";
+      : "Your current preferences are being used for recommendations.";
   }
 
-  if (movies.length === 0) {
+  if (!movies.length) {
     movieGrid.innerHTML = `
       <div class="empty-state">
         <h3>No more recommendations</h3>
-        <p>Try changing your genres to explore more movies.</p>
+        <p>You have reviewed all currently available recommendations.</p>
         <button class="btn btn-primary" id="emptyEditGenres" type="button">
           Edit genres
         </button>
       </div>
     `;
-
     if (heroMovie) heroMovie.innerHTML = "";
     return;
   }
@@ -344,42 +330,77 @@ function renderHome() {
   const featured = movies[0];
 
   if (heroMovie) {
-    heroMovie.style.backgroundImage = `
-      linear-gradient(90deg, #090909 0%, #090909df 42%, #09090925 100%),
-      linear-gradient(0deg, #090909 0%, transparent 75%),
-      url("${featured.poster}")
-    `;
+    heroMovie.style.backgroundImage =
+      "linear-gradient(90deg,#090909 0%,#090909df 42%,#09090925 100%),linear-gradient(0deg,#090909 0%,transparent 75%)";
 
     heroMovie.innerHTML = `
       <div class="hero-content">
         <p class="eyebrow">YOUR TOP PICK</p>
-        <h1>${featured.title}</h1>
-
+        <h1>${escapeHTML(featured.title)}</h1>
         <div class="movie-meta">
-          <span class="meta-pill">${featured.year}</span>
-          <span class="meta-pill">${featured.rating}</span>
-          <span class="meta-pill">${featured.duration}</span>
-          <span class="meta-pill">${featured.match}% Match</span>
+          <span class="meta-pill">${escapeHTML(featured.release_year)}</span>
+          <span class="meta-pill">${escapeHTML(featured.genre)}</span>
         </div>
-
-        <p>${featured.description}</p>
-
         <div class="modal-actions">
+          ${getCondition() !== "A" ? `
+            <button class="btn btn-primary" type="button"
+              data-why="${escapeHTML(featured.movie_id)}">
+              Why this movie?
+            </button>
+          ` : ""}
           <button class="btn btn-primary" type="button"
-            data-why="${featured.id}">
-            Why this movie?
-          </button>
-
+            data-accept="${escapeHTML(featured.movie_id)}">Accept</button>
           <button class="btn btn-outline" type="button"
-            data-feedback="${featured.id}">
-            This doesn't look right
-          </button>
+            data-feedback="${escapeHTML(featured.movie_id)}">Reject</button>
         </div>
       </div>
     `;
   }
 
   movieGrid.innerHTML = movies.slice(1).map(createMovieCard).join("");
+
+  document.querySelector(".correction-panel")?.remove();
+  renderCorrectionPanel();
+}
+
+/* LOAD REAL BACKEND RECOMMENDATIONS */
+async function loadRecommendations() {
+  if (!movieGrid || recommendationLoading) return;
+
+  recommendationLoading = true;
+  movieGrid.innerHTML = "<p class='muted'>Loading recommendations...</p>";
+
+  try {
+    const sessionId = getSessionId();
+
+    if (!sessionId) {
+      throw new Error("Participant session not found. Please log in again.");
+    }
+
+    const data = await apiRequest(
+      `/api/recommendations?session_id=${encodeURIComponent(sessionId)}&top_k=10`
+    );
+
+    recommendations = data.recommendations || [];
+
+    if (data.condition !== getCondition()) {
+      sessionStorage.setItem("reelmindCondition", data.condition);
+    }
+
+    renderHome();
+  } catch (err) {
+    movieGrid.innerHTML = `
+      <div class="empty-state">
+        <h3>Unable to load recommendations</h3>
+        <p>${escapeHTML(err.message)}</p>
+        <button class="btn btn-primary" id="retryRecommendations" type="button">
+          Try again
+        </button>
+      </div>
+    `;
+  } finally {
+    recommendationLoading = false;
+  }
 }
 
 /* EDIT GENRES */
@@ -396,7 +417,6 @@ document.getElementById("editGenresTextButton")
 /* MODAL HELPERS */
 function openModal(id) {
   const modal = document.getElementById(id);
-
   if (modal) {
     modal.hidden = false;
     document.body.style.overflow = "hidden";
@@ -405,76 +425,42 @@ function openModal(id) {
 
 function closeModal(id) {
   const modal = document.getElementById(id);
-
   if (modal) modal.hidden = true;
 
   const anyOpen = [...document.querySelectorAll(".modal-backdrop")]
     .some(item => !item.hidden);
 
-  if (!anyOpen) {
-    document.body.style.overflow = "";
-  }
+  if (!anyOpen) document.body.style.overflow = "";
 }
 
 function closeAllModals() {
   document.querySelectorAll(".modal-backdrop").forEach(modal => {
     modal.hidden = true;
   });
-
   document.body.style.overflow = "";
 }
 
-/* WHY THIS MOVIE */
-let activeMovieId = null;
-
+/* EXPLANATION */
 function showWhy(movieId) {
-  const movie = MOVIES.find(
-    item => item.id === Number(movieId)
-  );
+  const movie = getMovie(movieId);
+  if (!movie || getCondition() === "A") return;
 
-  if (!movie) return;
-
-  activeMovieId = movie.id;
-
-  const match = calculateMatch(movie);
   const whyContent = document.getElementById("whyContent");
+  const explanation = movie.explanation ||
+    "No explanation is available for this recommendation.";
 
   whyContent.innerHTML = `
     <p class="muted small">
-      ${movie.year} · ${movie.genres.join(" · ")}
+      ${escapeHTML(movie.release_year)} · ${escapeHTML(movie.genre)}
     </p>
-
-    <div class="match-score">
-      <div class="match-score-number">${match}%</div>
-      <div class="match-score-label">
-        <strong>Match with your taste</strong>
-        <p>Based on your selected genres</p>
-      </div>
+    <div class="explanation-text">
+      <p>${escapeHTML(explanation)}</p>
     </div>
-
-    <p class="explanation-text">${movie.description}</p>
-
-    <div class="explanation-bars">
-      ${movie.reasons.map(([label, value]) => `
-        <div class="explanation-item">
-          <div class="explanation-item-header">
-            <span>${label}</span>
-            <span>${value}%</span>
-          </div>
-
-          <div class="progress-track">
-            <div class="progress-fill" style="width:${value}%"></div>
-          </div>
-        </div>
-      `).join("")}
-    </div>
-
     <div class="modal-actions">
       <button class="btn btn-primary" type="button"
         data-close="whyModal">Got it</button>
-
       <button class="btn btn-outline" type="button"
-        data-feedback="${movie.id}">
+        data-feedback="${escapeHTML(movie.movie_id)}">
         This doesn't look right
       </button>
     </div>
@@ -483,14 +469,11 @@ function showWhy(movieId) {
   openModal("whyModal");
 }
 
-/* FEEDBACK FORM */
+/* FEEDBACK */
 function showFeedback(movieId) {
-  activeMovieId = Number(movieId);
+  activeMovieId = movieId;
 
-  const movie = MOVIES.find(
-    item => item.id === activeMovieId
-  );
-
+  const movie = getMovie(movieId);
   const title = document.getElementById("feedbackMovieTitle");
   const form = document.getElementById("feedbackForm");
   const error = document.getElementById("feedbackError");
@@ -506,13 +489,12 @@ function showFeedback(movieId) {
 const feedbackForm = document.getElementById("feedbackForm");
 
 if (feedbackForm) {
-  feedbackForm.addEventListener("submit", function (event) {
+  feedbackForm.addEventListener("submit", async event => {
     event.preventDefault();
 
     const selectedReason = feedbackForm.querySelector(
       'input[name="reason"]:checked'
     );
-
     const error = document.getElementById("feedbackError");
 
     if (!selectedReason) {
@@ -522,42 +504,99 @@ if (feedbackForm) {
 
     error.hidden = true;
 
-    const comment = document.getElementById("otherReason").value.trim();
-    const feedback = getFeedback();
+    const submitButton = feedbackForm.querySelector(
+      'button[type="submit"]'
+    );
+    submitButton.disabled = true;
 
-    feedback.push({
-      movieId: activeMovieId,
-      reason: selectedReason.value,
-      comment: comment,
-      date: new Date().toISOString()
-    });
+    try {
+      await apiRequest("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          session_id: getSessionId(),
+          movie_id: activeMovieId,
+          feedback: "reject"
+        })
+      });
 
-    saveData("reelmindCorrections", feedback);
+      const rejected = readData("reelmindRejectedMovies", []);
+      if (!rejected.includes(activeMovieId)) rejected.push(activeMovieId);
+      saveData("reelmindRejectedMovies", rejected);
 
-    closeModal("feedbackModal");
-    renderHome();
-    openModal("thanksModal");
+      const reasons = readData("reelmindFeedbackReasons", []);
+      reasons.push({
+        movieId: activeMovieId,
+        reason: selectedReason.value,
+        comment: document.getElementById("otherReason").value.trim(),
+        date: new Date().toISOString()
+      });
+      saveData("reelmindFeedbackReasons", reasons);
+
+      closeModal("feedbackModal");
+      renderHome();
+      openModal("thanksModal");
+    } catch (err) {
+      error.textContent = `Unable to send feedback: ${err.message}`;
+      error.hidden = false;
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 }
 
-/* BUTTON EVENT HANDLERS */
-document.addEventListener("click", function (event) {
-  const whyButton = event.target.closest("[data-why]");
+/* ACCEPT RECOMMENDATION */
+async function acceptRecommendation(movieId, button) {
+  button.disabled = true;
 
+  try {
+    await apiRequest("/api/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        session_id: getSessionId(),
+        movie_id: movieId,
+        feedback: "accept"
+      })
+    });
+
+    button.textContent = "Accepted ✓";
+  } catch (err) {
+    button.disabled = false;
+    alert(`Unable to record acceptance: ${err.message}`);
+  }
+}
+
+/* BUTTON HANDLERS */
+document.addEventListener("click", event => {
+  const whyButton = event.target.closest("[data-why]");
   if (whyButton) {
     showWhy(whyButton.dataset.why);
     return;
   }
 
   const feedbackButton = event.target.closest("[data-feedback]");
-
   if (feedbackButton) {
     showFeedback(feedbackButton.dataset.feedback);
     return;
   }
 
-  const closeButton = event.target.closest("[data-close]");
+  const acceptButton = event.target.closest("[data-accept]");
+  if (acceptButton) {
+    acceptRecommendation(acceptButton.dataset.accept, acceptButton);
+    return;
+  }
 
+  const removeButton = event.target.closest("[data-remove-genre]");
+  if (removeButton) {
+    removeGenre(removeButton.dataset.removeGenre, removeButton);
+    return;
+  }
+
+  if (event.target.closest("#retryRecommendations")) {
+    loadRecommendations();
+    return;
+  }
+
+  const closeButton = event.target.closest("[data-close]");
   if (closeButton) {
     closeModal(closeButton.dataset.close);
     return;
@@ -577,7 +616,7 @@ document.addEventListener("click", function (event) {
 const evaluationForm = document.getElementById("evaluationForm");
 
 if (evaluationForm) {
-  evaluationForm.addEventListener("submit", function (event) {
+  evaluationForm.addEventListener("submit", event => {
     event.preventDefault();
 
     const answers = {};
@@ -603,10 +642,9 @@ if (evaluationForm) {
     ).value.trim();
 
     const evaluations = readData("reelmindEvaluations", []);
-
     evaluations.push({
-      answers: answers,
-      comment: comment,
+      answers,
+      comment,
       date: new Date().toISOString()
     });
 
@@ -617,5 +655,7 @@ if (evaluationForm) {
   });
 }
 
-/* INITIALIZE HOME PAGE */
-renderHome();
+/* INITIALIZE HOME */
+if (movieGrid) {
+  loadRecommendations();
+}

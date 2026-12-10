@@ -19,24 +19,20 @@
       <p class="muted">Sign in to explore recommendations made around your taste.</p>
 
       <form id="loginForm">
-        <label for="email">Email address</label>
-        <input id="email" type="email" placeholder="you@example.com" required>
+        <label for="participantKey">Participant code</label>
+        <input id="participantKey" type="text"
+          placeholder="Enter your participant code"
+          minlength="8" maxlength="128" required>
 
-        <label for="password">Password</label>
-        <input id="password" type="password"
-          placeholder="Enter your password" minlength="4" required>
-
-        <p id="loginError" class="error-message" hidden>
-          Please enter a valid email and password.
-        </p>
+        <p id="loginError" class="error-message" hidden></p>
 
         <button class="btn btn-primary btn-wide" type="submit">
-          Sign In →
+          Continue →
         </button>
       </form>
 
       <p class="small muted centered">
-        Prototype login · No real account is created.
+        Enter the participant code provided by the researcher.
       </p>
     </section>
 

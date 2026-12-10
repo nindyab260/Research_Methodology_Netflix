@@ -12,3 +12,14 @@ backend/experiment_logs.csv
 backend/main_backup.py
 backend/main_before_engine.py
 backend/main_before_sessions.py
+
+# Experiment databases and participant logs
+backend/*.db
+backend/*.db-*
+backend/experiment_logs*
+backend/*backup*
+backend/test_backup/
+test_backup/
+
+# Frontend backups
+Frontend-RM/*.backup*

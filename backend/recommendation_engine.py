@@ -146,27 +146,67 @@ class RecommendationEngine:
     # SBERT CONTENT SCORES
     # ======================================
 
-    def calculate_sbert_scores(self, user_idx, candidates):
+    def calculate_sbert_scores(
+        self,
+        user_idx,
+        candidates,
+        preferred_genres=None
+    ):
+        profiles = []
 
+        # Build profile from user interaction history
         history = self.get_user_history(user_idx)
 
-        if not history:
+        if history:
+            history_profile = self.genre_embeddings[history].mean(axis=0)
+            profiles.append(history_profile)
+
+        # Build profile from respondent's selected genres
+        preferred_genres = {
+            str(g).casefold()
+            for g in (preferred_genres or [])
+        }
+
+        if preferred_genres:
+            primary = (
+                self.movies["genre_primary"]
+                .fillna("")
+                .str.casefold()
+            )
+
+            secondary = (
+                self.movies["genre_secondary"]
+                .fillna("")
+                .str.casefold()
+            )
+
+            mask = (
+                primary.isin(preferred_genres)
+                | secondary.isin(preferred_genres)
+            )
+
+            preference_indices = np.flatnonzero(mask.to_numpy())
+
+            if len(preference_indices) > 0:
+                preference_profile = self.genre_embeddings[
+                    preference_indices
+                ].mean(axis=0)
+
+                profiles.append(preference_profile)
+
+        if not profiles:
             return np.zeros(len(candidates))
 
-        user_profile = self.genre_embeddings[history].mean(axis=0)
-
+        user_profile = np.mean(profiles, axis=0)
         norm = np.linalg.norm(user_profile)
 
         if norm == 0:
             return np.zeros(len(candidates))
 
         user_profile = user_profile / norm
-
         candidate_embeddings = self.genre_embeddings[candidates]
 
-        scores = candidate_embeddings @ user_profile
-
-        return scores
+        return candidate_embeddings @ user_profile
 
     # ======================================
     # NCF SCORES
@@ -206,7 +246,8 @@ class RecommendationEngine:
         top_k=TOP_K,
         sbert_weight=0.5,
         ncf_weight=0.5,
-        excluded_genres=None
+        excluded_genres=None,
+        preferred_genres=None
     ):
 
         if user_id not in self.user_mapping:
@@ -237,7 +278,8 @@ class RecommendationEngine:
         # Calculate model scores
         sbert_scores = self.calculate_sbert_scores(
             user_idx,
-            candidates
+            candidates,
+            preferred_genres=preferred_genres
         )
 
         ncf_scores = self.calculate_ncf_scores(

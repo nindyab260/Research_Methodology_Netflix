@@ -4,9 +4,11 @@ from datetime import datetime, timezone
 import json
 import sqlite3
 import uuid
+import random
+import os
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -19,8 +21,13 @@ from recommendation_engine import RecommendationEngine
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent / "data" / "processed"
-LOG_FILE = BASE_DIR / "experiment_logs.jsonl"
-DB_FILE = BASE_DIR / "experiment_data.db"
+
+# Persistent storage: Render mount path is configured via STORAGE_DIR
+STORAGE_DIR = Path(os.getenv("STORAGE_DIR", str(BASE_DIR)))
+STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+
+LOG_FILE = STORAGE_DIR / "experiment_logs.jsonl"
+DB_FILE = STORAGE_DIR / "experiment_data_live.db"
 
 app = FastAPI(
     title="Netflix-Style Movie Recommendation API",
@@ -55,6 +62,27 @@ def init_database():
             )
         """)
 
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS participants (
+                participant_key TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL UNIQUE,
+                user_id TEXT NOT NULL UNIQUE,
+                condition TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                preferred_genres TEXT NOT NULL DEFAULT '[]'
+            )
+        """)
+
+        # Migrate existing databases if the column is missing
+        columns = {
+            row[1] for row in conn.execute("PRAGMA table_info(participants)")
+        }
+        if "preferred_genres" not in columns:
+            conn.execute(
+                "ALTER TABLE participants "
+                "ADD COLUMN preferred_genres TEXT NOT NULL DEFAULT '[]'"
+            )
+
 def get_preferences(session_id, user_id, condition):
     with sqlite3.connect(DB_FILE) as conn:
         row = conn.execute(
@@ -81,17 +109,24 @@ init_database()
 # REQUEST MODELS
 # ==========================================
 
-class CorrectionRequest(BaseModel):
+class SessionRequest(BaseModel):
+    participant_key: str
+
+
+class PreferencesRequest(BaseModel):
+    participant_key: str
+    session_id: str
     user_id: str
-    session_id: str = "default"
-    condition: str = "C"
+    preferred_genres: list[str]
+
+
+class CorrectionRequest(BaseModel):
+    session_id: str
     remove_genre: str
 
 
 class FeedbackRequest(BaseModel):
-    user_id: str
-    session_id: str = "default"
-    condition: str
+    session_id: str
     movie_id: str
     feedback: str
 
@@ -192,8 +227,149 @@ def home():
 
 
 @app.post("/api/session")
-def create_session():
-    return {"session_id": str(uuid.uuid4())}
+def create_session(request: SessionRequest):
+
+    participant_key = request.participant_key.strip()
+
+    if len(participant_key) < 8 or len(participant_key) > 128:
+        raise HTTPException(status_code=400, detail="Invalid participant key")
+
+    with sqlite3.connect(DB_FILE, timeout=30) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+
+        existing = conn.execute(
+            "SELECT session_id, user_id, condition FROM participants "
+            "WHERE participant_key=?",
+            (participant_key,)
+        ).fetchone()
+
+        if existing:
+            return {
+                "session_id": existing[0],
+                "user_id": existing[1],
+                "condition": existing[2],
+                "existing_participant": True
+            }
+
+        counts = {
+            c: conn.execute(
+                "SELECT COUNT(*) FROM participants WHERE condition=?", (c,)
+            ).fetchone()[0]
+            for c in ["A", "B", "C"]
+        }
+
+        eligible = [c for c in ["A", "B", "C"] if counts[c] < 53]
+
+        if not eligible:
+            raise HTTPException(
+                status_code=409,
+                detail="The study has reached its target of 159 participants"
+            )
+
+        minimum = min(counts[c] for c in eligible)
+        condition = random.choice([c for c in eligible if counts[c] == minimum])
+
+        used_users = {
+            row[0] for row in conn.execute(
+                "SELECT user_id FROM participants"
+            ).fetchall()
+        }
+        available_users = sorted(
+            uid for uid in engine.user_mapping if uid not in used_users
+        )
+
+        if not available_users:
+            raise HTTPException(
+                status_code=409,
+                detail="No unused recommendation profiles are available"
+            )
+
+        user_id = available_users[0]
+        session_id = str(uuid.uuid4())
+        created_at = datetime.now(timezone.utc).isoformat()
+
+        conn.execute(
+            "INSERT INTO participants "
+            "(participant_key, session_id, user_id, condition, created_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (participant_key, session_id, user_id, condition, created_at)
+        )
+
+    log_event({
+        "event": "participant_assigned",
+        "participant_key": participant_key,
+        "session_id": session_id,
+        "user_id": user_id,
+        "condition": condition
+    })
+
+    return {
+        "session_id": session_id,
+        "user_id": user_id,
+        "condition": condition,
+        "existing_participant": False
+    }
+
+
+@app.post("/api/preferences")
+def save_initial_preferences(request: PreferencesRequest):
+
+    participant_key = request.participant_key.strip()
+
+    with sqlite3.connect(DB_FILE) as conn:
+        participant = conn.execute(
+            "SELECT session_id, user_id, condition FROM participants "
+            "WHERE participant_key=?",
+            (participant_key,)
+        ).fetchone()
+
+        if not participant:
+            raise HTTPException(status_code=404, detail="Participant not found")
+
+        if participant[0] != request.session_id or participant[1] != request.user_id:
+            raise HTTPException(status_code=403, detail="Participant session mismatch")
+
+        available_genres = {
+            str(value).strip().casefold(): str(value).strip()
+            for column in ["genre_primary", "genre_secondary"]
+            for value in engine.movies[column].dropna().unique()
+        }
+
+        selected = []
+        for genre in request.preferred_genres:
+            canonical = available_genres.get(str(genre).strip().casefold())
+            if canonical is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unknown genre: {genre}"
+                )
+            if canonical not in selected:
+                selected.append(canonical)
+
+        if len(selected) < 2:
+            raise HTTPException(
+                status_code=400,
+                detail="Select at least two genres"
+            )
+
+        conn.execute(
+            "UPDATE participants SET preferred_genres=? "
+            "WHERE participant_key=?",
+            (json.dumps(selected), participant_key)
+        )
+
+    log_event({
+        "event": "initial_preferences_saved",
+        "user_id": request.user_id,
+        "session_id": request.session_id,
+        "condition": participant[2],
+        "preferred_genres": selected
+    })
+
+    return {
+        "message": "Initial preferences saved",
+        "preferred_genres": selected
+    }
 
 
 @app.get("/health")
@@ -242,13 +418,26 @@ def get_genres():
 
 @app.get("/api/recommendations")
 def recommend(
-    condition: str = "A",
-    user_id: str = "user_00001",
-    top_k: int = 10,
-    session_id: str = "default"
+    session_id: str,
+    top_k: int = 10
 ):
 
+    with sqlite3.connect(DB_FILE) as conn:
+        participant = conn.execute(
+            "SELECT user_id, condition, preferred_genres "
+            "FROM participants WHERE session_id=?",
+            (session_id,)
+        ).fetchone()
+
+    if not participant:
+        raise HTTPException(
+            status_code=404,
+            detail="Participant session not found"
+        )
+
+    user_id, condition, saved_genres = participant
     condition = validate_condition(condition)
+    preferred_genres = json.loads(saved_genres or "[]")
 
     if user_id not in engine.user_mapping:
         raise HTTPException(
@@ -270,10 +459,11 @@ def recommend(
     recommendations = engine.recommend(
         user_id=user_id,
         top_k=top_k,
-        excluded_genres=excluded_genres
+        excluded_genres=excluded_genres,
+        preferred_genres=preferred_genres
     )
 
-    user_genres = get_user_genres(user_id)
+    user_genres = set(get_user_genres(user_id)) | set(preferred_genres)
 
     results = []
 
@@ -300,6 +490,7 @@ def recommend(
         "session_id": session_id,
         "condition": condition,
         "excluded_genres": excluded_genres,
+        "preferred_genres": preferred_genres,
         "recommended_movie_ids": [
             item["movie_id"] for item in results
         ]
@@ -326,52 +517,78 @@ def recommend(
 @app.post("/api/correction")
 def correct_preference(request: CorrectionRequest):
 
-    condition = validate_condition(request.condition)
+    # Retrieve participant identity and condition from the database.
+    with sqlite3.connect(DB_FILE) as conn:
+        participant = conn.execute(
+            """
+            SELECT user_id, condition, preferred_genres
+            FROM participants
+            WHERE session_id = ?
+            """,
+            (request.session_id,)
+        ).fetchone()
 
+    if participant is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Participant session not found"
+        )
+
+    user_id, condition, stored_genres = participant
+
+    # Only Condition C can correct preferences.
     if condition != "C":
         raise HTTPException(
             status_code=403,
             detail="Preference correction is only available in Condition C"
         )
 
-    if request.user_id not in engine.user_mapping:
+    if user_id not in engine.user_mapping:
         raise HTTPException(
             status_code=404,
-            detail=f"Unknown user_id: {request.user_id}"
+            detail="Participant user profile not found"
         )
 
-    available_genres = get_user_genres(request.user_id)
+    selected_genres = json.loads(stored_genres or "[]")
 
-    remove_genre = request.remove_genre.strip()
+    available_genres = {
+        str(value).strip().casefold(): str(value).strip()
+        for column in ["genre_primary", "genre_secondary"]
+        for value in engine.movies[column].dropna().unique()
+    }
 
-    if remove_genre not in available_genres:
+    remove_key = request.remove_genre.strip().casefold()
+    remove_genre = available_genres.get(remove_key)
+
+    if not remove_genre or remove_genre not in selected_genres:
         raise HTTPException(
             status_code=400,
-            detail="Genre is not present in the user's interaction profile"
+            detail="Genre must be one of the participant's selected preferences"
         )
 
     preferences = get_preferences(
-        request.session_id, request.user_id, "C"
+        request.session_id, user_id, condition
     )
 
     if remove_genre not in preferences["excluded_genres"]:
         preferences["excluded_genres"].append(remove_genre)
         save_preferences(
-            request.session_id, request.user_id, "C", preferences
+            request.session_id, user_id, condition, preferences
         )
 
     log_event({
         "event": "preference_correction",
-        "user_id": request.user_id,
+        "user_id": user_id,
         "session_id": request.session_id,
-        "condition": "C",
+        "condition": condition,
+        "preferred_genres": selected_genres,
         "removed_genre": remove_genre,
         "excluded_genres": preferences["excluded_genres"]
     })
 
     return {
         "message": "Preference correction applied",
-        "user_id": request.user_id,
+        "user_id": user_id,
         "session_id": request.session_id,
         "removed_genre": remove_genre,
         "excluded_genres": preferences["excluded_genres"]
@@ -385,12 +602,28 @@ def correct_preference(request: CorrectionRequest):
 @app.post("/api/feedback")
 def feedback(request: FeedbackRequest):
 
-    condition = validate_condition(request.condition)
+    with sqlite3.connect(DB_FILE) as conn:
+        participant = conn.execute(
+            """
+            SELECT user_id, condition
+            FROM participants
+            WHERE session_id = ?
+            """,
+            (request.session_id,)
+        ).fetchone()
 
-    if request.user_id not in engine.user_mapping:
+    if participant is None:
         raise HTTPException(
             status_code=404,
-            detail=f"Unknown user_id: {request.user_id}"
+            detail="Participant session not found"
+        )
+
+    user_id, condition = participant
+
+    if user_id not in engine.user_mapping:
+        raise HTTPException(
+            status_code=404,
+            detail="Participant user profile not found"
         )
 
     if request.feedback not in ["accept", "reject"]:
@@ -401,7 +634,7 @@ def feedback(request: FeedbackRequest):
 
     log_event({
         "event": "user_feedback",
-        "user_id": request.user_id,
+        "user_id": user_id,
         "session_id": request.session_id,
         "condition": condition,
         "movie_id": request.movie_id,
@@ -410,7 +643,7 @@ def feedback(request: FeedbackRequest):
 
     return {
         "status": "logged",
-        "user_id": request.user_id,
+        "user_id": user_id,
         "session_id": request.session_id,
         "movie_id": request.movie_id,
         "feedback": request.feedback
