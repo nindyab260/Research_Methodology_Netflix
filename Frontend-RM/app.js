@@ -1,6 +1,6 @@
 
 /* REELMIND FRONTEND - BACKEND INTEGRATION */
-const API_BASE = "http://127.0.0.1:8000";
+const API_BASE = "https://research-methodology-netflix.nindya-b260.workers.dev/";
 
 /* STORAGE HELPERS */
 function readData(key, fallback = []) {
@@ -272,9 +272,27 @@ function createMovieCard(movie) {
   return `
     <article class="movie-card">
       <div class="movie-poster"
-        style="display:flex;align-items:center;justify-content:center;
-        background:linear-gradient(135deg,#25213b,#101018);">
+        style="display:flex;flex-direction:column;align-items:center;
+        justify-content:center;gap:12px;text-align:center;
+        background:${({
+          Action: "linear-gradient(145deg,#8b2525,#17101c)",
+          Comedy: "linear-gradient(145deg,#b77b27,#352044)",
+          Drama: "linear-gradient(145deg,#31516e,#17101c)",
+          Horror: "linear-gradient(145deg,#31513c,#090909)",
+          Romance: "linear-gradient(145deg,#a64d70,#351b3e)",
+          Thriller: "linear-gradient(145deg,#49366d,#101018)",
+          Fantasy: "linear-gradient(145deg,#315d70,#25163f)",
+          History: "linear-gradient(145deg,#80613c,#211b18)",
+          "Science Fiction": "linear-gradient(145deg,#245b79,#17102c)",
+          Animation: "linear-gradient(145deg,#397d8a,#39245f)"
+        }[movie.genre] || "linear-gradient(145deg,#51436f,#101018)")};">
+        <span style="font-size:42px;">${({
+          Action:"⚔️", Comedy:"🎭", Drama:"🎬", Horror:"🌙",
+          Romance:"❤️", Thriller:"🔍", Fantasy:"✨",
+          History:"🏛️", "Science Fiction":"🚀", Animation:"🎨"
+        }[movie.genre] || "🎥")}</span>
         <span class="eyebrow">${genre}</span>
+        <span style="font-size:10px;letter-spacing:3px;opacity:.7;">REELMIND</span>
       </div>
       <div class="movie-info">
         <h3>${title}</h3>
