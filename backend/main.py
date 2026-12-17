@@ -11,6 +11,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from fastapi.responses import PlainTextResponse
 
 from recommendation_engine import RecommendationEngine
 
@@ -415,6 +416,15 @@ def get_genres():
 # ==========================================
 # RECOMMENDATION ENDPOINT
 # ==========================================
+
+@app.get("/debug-logs", response_class=PlainTextResponse)
+def read_jsonl_logs():
+    log_path = "experiment_logs.jsonl"
+    if not os.path.exists(log_path):
+        raise HTTPException(status_code=404, detail=f"File tidak ditemukan di {os.getcwd()}")
+    
+    with open(log_path, "r", encoding="utf-8") as f:
+        return f.read()
 
 @app.get("/api/recommendations")
 def recommend(
