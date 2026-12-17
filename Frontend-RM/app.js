@@ -1,6 +1,6 @@
 
 /* REELMIND FRONTEND - BACKEND INTEGRATION */
-const API_BASE = "https://research-methodology-netflix.research-movie-recommender.workers.dev/";
+const API_BASE = "https://research-methodology-netflix.onrender.com";
 
 /* STORAGE HELPERS */
 function readData(key, fallback = []) {
