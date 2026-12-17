@@ -23,3 +23,7 @@ test_backup/
 
 # Frontend backups
 Frontend-RM/*.backup*
+
+# Secrets
+.env.*
+!.env.example

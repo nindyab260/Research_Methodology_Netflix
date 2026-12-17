@@ -6,9 +6,11 @@ import sqlite3
 import uuid
 import random
 import os
+import secrets
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from dotenv import load_dotenv
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from fastapi.responses import PlainTextResponse
@@ -23,12 +25,25 @@ from recommendation_engine import RecommendationEngine
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR.parent / "data" / "processed"
 
+# Local development reads backend/.env. On a host such as Render,
+# set the same variables in the dashboard instead.
+load_dotenv(BASE_DIR / ".env")
+
 # Persistent storage: Render mount path is configured via STORAGE_DIR
-STORAGE_DIR = Path(os.getenv("STORAGE_DIR", str(BASE_DIR)))
+STORAGE_DIR = Path(os.getenv("STORAGE_DIR") or BASE_DIR)
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
 LOG_FILE = STORAGE_DIR / "experiment_logs.jsonl"
 DB_FILE = STORAGE_DIR / "experiment_data_live.db"
+
+# Empty ADMIN_TOKEN means the log endpoint is disabled.
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "").strip()
+
+ALLOWED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+] or ["*"]
 
 app = FastAPI(
     title="Netflix-Style Movie Recommendation API",
@@ -41,7 +56,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -417,14 +432,24 @@ def get_genres():
 # RECOMMENDATION ENDPOINT
 # ==========================================
 
-@app.get("/debug-logs", response_class=PlainTextResponse)
-def read_jsonl_logs():
-    log_path = "experiment_logs.jsonl"
-    if not os.path.exists(log_path):
-        raise HTTPException(status_code=404, detail=f"File tidak ditemukan di {os.getcwd()}")
-    
-    with open(log_path, "r", encoding="utf-8") as f:
-        return f.read()
+@app.get(
+    "/debug-logs",
+    response_class=PlainTextResponse,
+    include_in_schema=False
+)
+def read_jsonl_logs(x_admin_token: str = Header(default="")):
+
+    # Answer 404 so outsiders cannot tell the endpoint exists
+    if not ADMIN_TOKEN or not secrets.compare_digest(
+        x_admin_token.encode(), ADMIN_TOKEN.encode()
+    ):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+    if not LOG_FILE.exists():
+        raise HTTPException(status_code=404, detail="Log file not found")
+
+    return LOG_FILE.read_text(encoding="utf-8")
+
 
 @app.get("/api/recommendations")
 def recommend(

@@ -72,6 +72,13 @@ pip install --upgrade pip
 pip install -r backend/requirements.txt
 ```
 
+## Environment Variables
+
+Copy `backend/.env.example` to `backend/.env` and fill it in. Never commit `.env`.
+On a hosting service, set the same variables in its dashboard.
+
+To download the experiment logs, send `ADMIN_TOKEN` in the `X-Admin-Token` header to `/debug-logs`.
+
 ## Run the Backend
 
 Navigate to the backend directory:
