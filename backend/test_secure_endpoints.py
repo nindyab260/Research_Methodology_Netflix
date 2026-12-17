@@ -3,7 +3,18 @@ import json
 import uuid
 from datetime import datetime
 from fastapi.testclient import TestClient
-from main import app, DB_FILE, engine
+import os
+import tempfile
+
+# Keep the SQLite fixture isolated from deployed data and backend/.env.
+_fixture_dir = tempfile.TemporaryDirectory()
+os.environ["STORAGE_DIR"] = _fixture_dir.name
+for key in ("RENDER", "DATABASE_URL", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"):
+    os.environ[key] = ""
+
+from main import app, DB_FILE, engine, POSTGRES
+if POSTGRES:
+    raise RuntimeError("This fixture requires local SQLite")
 
 client = TestClient(app)
 test_id = uuid.uuid4().hex[:10]

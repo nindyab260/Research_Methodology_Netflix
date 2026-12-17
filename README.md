@@ -18,7 +18,7 @@ The prototype consists of three experimental conditions:
 - Neural Collaborative Filtering (NCF)
 - PyTorch
 - Pandas
-- SQLite
+- PostgreSQL (Supabase on Render) or SQLite (local development)
 
 ## Project Structure
 
@@ -118,7 +118,28 @@ Each experiment session receives a unique session ID.
 
 The session ID is used to maintain user preference corrections and associate experiment events with the correct session.
 
-Preference corrections are stored using SQLite.
+Preference corrections are stored in the configured database.
+
+### Render and Supabase
+
+Export any existing SQLite data and JSONL logs before restarting or deploying.
+Existing records are not imported automatically.
+
+1. In Supabase, open Connect and select Session pooler. Copy all fields from
+   the same connection, including the full username (usually postgres.PROJECT_REF).
+2. Set PGHOST, PGPORT, PGDATABASE, PGUSER and PGPASSWORD on the Render backend
+   Web Service only. Use the raw database password, not an API key. No URL encoding
+   or DATABASE_URL is required. Set ALLOWED_ORIGINS to the frontend origin.
+3. Deploy the updated backend. The role must be able to create the research
+   schema and its tables. Keep this schema outside the exposed Data API schemas.
+4. Check GET /health for "database": "postgresql". In Supabase SQL Editor run
+   `SELECT count(*) FROM research.participants;` and
+   `SELECT count(*) FROM research.experiment_logs;` to verify writes.
+   Corrections are stored in research.session_preferences.
+
+Render requires PostgreSQL. Locally, leave all database variables unset or
+empty for SQLite and JSONL. GET /debug-logs requires X-Admin-Token matching
+ADMIN_TOKEN and returns JSONL in either mode.
 
 ## Notes
 

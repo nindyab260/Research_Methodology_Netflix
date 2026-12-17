@@ -3,6 +3,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 import json
 import sqlite3
+from contextlib import contextmanager, closing
 import uuid
 import random
 import os
@@ -29,7 +30,15 @@ DATA_DIR = BASE_DIR.parent / "data" / "processed"
 # set the same variables in the dashboard instead.
 load_dotenv(BASE_DIR / ".env")
 
-# Persistent storage: Render mount path is configured via STORAGE_DIR
+PG_KEYS = ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD")
+POSTGRES = bool(os.getenv("RENDER") or any(os.getenv(k) for k in PG_KEYS) or os.getenv("DATABASE_URL"))
+if POSTGRES:
+    missing = [key for key in PG_KEYS if not os.getenv(key)]
+    if missing:
+        raise RuntimeError("Missing PostgreSQL settings: " + ", ".join(missing))
+    import psycopg
+
+# Local SQLite fallback
 STORAGE_DIR = Path(os.getenv("STORAGE_DIR") or BASE_DIR)
 STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -66,8 +75,35 @@ engine = RecommendationEngine()
 
 
 # Persistent preferences isolated by session, user, and condition
+@contextmanager
+def database():
+    if POSTGRES:
+        # libpq reads the five PG variables directly, including the raw password.
+        with psycopg.connect(sslmode="require", connect_timeout=10,
+                             prepare_threshold=None) as conn:
+            conn.execute("SET LOCAL search_path TO research")
+            yield conn
+    else:
+        with closing(sqlite3.connect(DB_FILE, timeout=30)) as conn, conn:
+            yield conn
+
+
+def query(conn, sql, params):
+    # All parameterized statements below use ? exclusively as bind markers.
+    return conn.execute(sql.replace("?", "%s") if POSTGRES else sql, params)
+
+
 def init_database():
-    with sqlite3.connect(DB_FILE) as conn:
+    with database() as conn:
+        if POSTGRES:
+            conn.execute("CREATE SCHEMA IF NOT EXISTS research")
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS experiment_logs (
+                    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+                    event JSONB NOT NULL
+                )
+            """)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS session_preferences (
                 session_id TEXT NOT NULL,
@@ -89,6 +125,8 @@ def init_database():
             )
         """)
 
+        if POSTGRES:
+            return
         # Migrate existing databases if the column is missing
         columns = {
             row[1] for row in conn.execute("PRAGMA table_info(participants)")
@@ -100,8 +138,8 @@ def init_database():
             )
 
 def get_preferences(session_id, user_id, condition):
-    with sqlite3.connect(DB_FILE) as conn:
-        row = conn.execute(
+    with database() as conn:
+        row = query(conn,
             "SELECT excluded_genres FROM session_preferences "
             "WHERE session_id=? AND user_id=? AND condition=?",
             (session_id, user_id, condition)
@@ -109,8 +147,8 @@ def get_preferences(session_id, user_id, condition):
     return {"excluded_genres": json.loads(row[0]) if row else []}
 
 def save_preferences(session_id, user_id, condition, preferences):
-    with sqlite3.connect(DB_FILE) as conn:
-        conn.execute(
+    with database() as conn:
+        query(conn,
             "INSERT INTO session_preferences VALUES (?, ?, ?, ?) "
             "ON CONFLICT(session_id, user_id, condition) DO UPDATE SET "
             "excluded_genres=excluded.excluded_genres",
@@ -151,11 +189,21 @@ class FeedbackRequest(BaseModel):
 # HELPER FUNCTIONS
 # ==========================================
 
-def log_event(event):
+def log_event(event, conn=None):
 
     event["timestamp"] = datetime.now(
         timezone.utc
     ).isoformat()
+
+    if POSTGRES:
+        from psycopg.types.json import Jsonb
+        sql = "INSERT INTO experiment_logs (event) VALUES (%s)"
+        if conn is not None:
+            conn.execute(sql, (Jsonb(event),))
+        else:
+            with database() as db:
+                db.execute(sql, (Jsonb(event),))
+        return
 
     with open(LOG_FILE, "a", encoding="utf-8") as file:
         file.write(
@@ -250,10 +298,11 @@ def create_session(request: SessionRequest):
     if len(participant_key) < 8 or len(participant_key) > 128:
         raise HTTPException(status_code=400, detail="Invalid participant key")
 
-    with sqlite3.connect(DB_FILE, timeout=30) as conn:
-        conn.execute("BEGIN IMMEDIATE")
+    with database() as conn:
+        conn.execute("LOCK TABLE participants IN SHARE ROW EXCLUSIVE MODE"
+                     if POSTGRES else "BEGIN IMMEDIATE")
 
-        existing = conn.execute(
+        existing = query(conn,
             "SELECT session_id, user_id, condition FROM participants "
             "WHERE participant_key=?",
             (participant_key,)
@@ -268,7 +317,7 @@ def create_session(request: SessionRequest):
             }
 
         counts = {
-            c: conn.execute(
+            c: query(conn,
                 "SELECT COUNT(*) FROM participants WHERE condition=?", (c,)
             ).fetchone()[0]
             for c in ["A", "B", "C"]
@@ -304,20 +353,20 @@ def create_session(request: SessionRequest):
         session_id = str(uuid.uuid4())
         created_at = datetime.now(timezone.utc).isoformat()
 
-        conn.execute(
+        query(conn,
             "INSERT INTO participants "
             "(participant_key, session_id, user_id, condition, created_at) "
             "VALUES (?, ?, ?, ?, ?)",
             (participant_key, session_id, user_id, condition, created_at)
         )
 
-    log_event({
-        "event": "participant_assigned",
-        "participant_key": participant_key,
-        "session_id": session_id,
-        "user_id": user_id,
-        "condition": condition
-    })
+        log_event({
+            "event": "participant_assigned",
+            "participant_key": participant_key,
+            "session_id": session_id,
+            "user_id": user_id,
+            "condition": condition
+        }, conn)
 
     return {
         "session_id": session_id,
@@ -332,8 +381,8 @@ def save_initial_preferences(request: PreferencesRequest):
 
     participant_key = request.participant_key.strip()
 
-    with sqlite3.connect(DB_FILE) as conn:
-        participant = conn.execute(
+    with database() as conn:
+        participant = query(conn,
             "SELECT session_id, user_id, condition FROM participants "
             "WHERE participant_key=?",
             (participant_key,)
@@ -368,19 +417,19 @@ def save_initial_preferences(request: PreferencesRequest):
                 detail="Select at least two genres"
             )
 
-        conn.execute(
+        query(conn,
             "UPDATE participants SET preferred_genres=? "
             "WHERE participant_key=?",
             (json.dumps(selected), participant_key)
         )
 
-    log_event({
-        "event": "initial_preferences_saved",
-        "user_id": request.user_id,
-        "session_id": request.session_id,
-        "condition": participant[2],
-        "preferred_genres": selected
-    })
+        log_event({
+            "event": "initial_preferences_saved",
+            "user_id": request.user_id,
+            "session_id": request.session_id,
+            "condition": participant[2],
+            "preferred_genres": selected
+        }, conn)
 
     return {
         "message": "Initial preferences saved",
@@ -390,9 +439,12 @@ def save_initial_preferences(request: PreferencesRequest):
 
 @app.get("/health")
 def health():
+    with database() as conn:
+        conn.execute("SELECT 1 FROM participants LIMIT 1")
 
     return {
         "status": "healthy",
+        "database": "postgresql" if POSTGRES else "sqlite",
         "engine_loaded": engine is not None
     }
 
@@ -445,6 +497,11 @@ def read_jsonl_logs(x_admin_token: str = Header(default="")):
     ):
         raise HTTPException(status_code=404, detail="Not Found")
 
+    if POSTGRES:
+        with database() as conn:
+            rows = conn.execute("SELECT event::text FROM experiment_logs ORDER BY id")
+            return "".join(row[0] + "\n" for row in rows)
+
     if not LOG_FILE.exists():
         raise HTTPException(status_code=404, detail="Log file not found")
 
@@ -457,8 +514,8 @@ def recommend(
     top_k: int = 10
 ):
 
-    with sqlite3.connect(DB_FILE) as conn:
-        participant = conn.execute(
+    with database() as conn:
+        participant = query(conn,
             "SELECT user_id, condition, preferred_genres "
             "FROM participants WHERE session_id=?",
             (session_id,)
@@ -553,8 +610,8 @@ def recommend(
 def correct_preference(request: CorrectionRequest):
 
     # Retrieve participant identity and condition from the database.
-    with sqlite3.connect(DB_FILE) as conn:
-        participant = conn.execute(
+    with database() as conn:
+        participant = query(conn,
             """
             SELECT user_id, condition, preferred_genres
             FROM participants
@@ -637,8 +694,8 @@ def correct_preference(request: CorrectionRequest):
 @app.post("/api/feedback")
 def feedback(request: FeedbackRequest):
 
-    with sqlite3.connect(DB_FILE) as conn:
-        participant = conn.execute(
+    with database() as conn:
+        participant = query(conn,
             """
             SELECT user_id, condition
             FROM participants
